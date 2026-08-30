@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MetriScan AI — Pan-India Legal Metrology Audit Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root[data-theme="dark"] {
+            --bg-color: #0b0f17;
+            --card-bg: #151c28;
+            --card-border: #232d3f;
+            --text-main: #f0f6fc;
+            --text-muted: #8b949e;
+            --primary-accent: #388bfd;
+            --primary-glow: rgba(56, 139, 253, 0.15);
+            --pass-color: #2ea043;
+            --pass-bg: rgba(46, 160, 67, 0.12);
+            --fail-color: #f85149;
+            --fail-bg: rgba(248, 81, 73, 0.12);
+            --input-bg: #0d1117;
+            --table-header: #1c2536;
+            --table-row-hover: rgba(255, 255, 255, 0.02);
+            --shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        :root[data-theme="light"] {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-border: #e1e4e8;
+            --text-main: #1f2328;
+            --text-muted: #656d76;
+            --primary-accent: #0969da;
+            --primary-glow: rgba(9, 105, 218, 0.1);
+            --pass-color: #1a7f37;
+            --pass-bg: rgba(26, 127, 55, 0.1);
+            --fail-color: #cf222e;
+            --fail-bg: rgba(207, 34, 46, 0.1);
+            --input-bg: #f6f8fa;
+            --table-header: #f6f8fa;
+            --table-row-hover: rgba(0, 0, 0, 0.02);
+            --shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; transition: background-color 0.25s, border-color 0.25s, color 0.25s; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 24px; min-height: 100vh; }
+
+        .app-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 16px 24px;
+            border-radius: 12px;
+            border: 1px solid var(--card-border);
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand-logo {
+            width: 38px; height: 38px;
+            background: linear-gradient(135deg, var(--primary-accent), #8957e5);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: bold; font-size: 20px;
+        }
+        .brand-title h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+        .brand-title p { font-size: 12px; color: var(--text-muted); }
+
+        .header-actions { display: flex; align-items: center; gap: 12px; }
+        .theme-toggle {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px; font-weight: 600;
+        }
+        .location-pill {
+            background: var(--primary-glow);
+            color: var(--primary-accent);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px; font-weight: 600;
+            border: 1px solid var(--primary-accent);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 16px; border-radius: 10px; box-shadow: var(--shadow);
+        }
+        .stat-card .label { font-size: 12px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; }
+        .stat-card .value { font-size: 24px; font-weight: 700; margin-top: 6px; }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            display: flex; flex-direction: column;
+        }
+
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px; padding-bottom: 12px;
+            border-bottom: 1px solid var(--card-border);
+        }
+        .card-title { font-size: 16px; font-weight: 600; color: var(--text-main); }
+
+        .btn {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 8px 14px; border-radius: 6px;
+            cursor: pointer; font-weight: 600; font-size: 13px;
+        }
+        .btn-primary { background: var(--primary-accent); color: white; border: none; }
+        .btn-danger { background: var(--fail-color); color: white; border: none; }
+
+        .scanner-window {
+            position: relative; width: 100%; height: 300px;
+            background: var(--input-bg);
+            border: 2px dashed var(--card-border);
+            border-radius: 8px; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .scanner-window img, .scanner-window video { width: 100%; height: 100%; object-fit: contain; }
+        #video-feed { transform: scaleX(-1); display: none; }
+
+        .audit-badge {
+            padding: 16px; border-radius: 8px; text-align: center;
+            font-weight: 700; font-size: 18px; margin-bottom: 16px; display: none;
+        }
+        .audit-badge.pass { background: var(--pass-bg); color: var(--pass-color); border: 1px solid var(--pass-color); }
+        .audit-badge.fail { background: var(--fail-bg); color: var(--fail-color); border: 1px solid var(--fail-color); }
+
+        .checks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .check-card {
+            background: var(--input-bg); border: 1px solid var(--card-border);
+            padding: 12px; border-radius: 8px; display: flex; justify-content: space-between;
+        }
+        .check-card.pass { border-left: 4px solid var(--pass-color); }
+        .check-card.fail { border-left: 4px solid var(--fail-color); }
+
+        .map-card { margin-top: 24px; }
+        #map { width: 100%; height: 380px; border-radius: 8px; z-index: 1; }
+
+        .history-card { margin-top: 24px; }
+        .table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+        .table th { background: var(--table-header); color: var(--text-muted); padding: 12px; text-align: left; }
+        .table td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+        .status-pill { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+        .status-pill.pass { background: var(--pass-bg); color: var(--pass-color); }
+        .status-pill.fail { background: var(--fail-bg); color: var(--fail-color); }
+
+        .loader { display: none; text-align: center; padding: 8px; font-size: 13px; color: var(--primary-accent); }
+    </style>
+</head>
+<body>
+
+    <div class="app-bar">
+        <div class="brand">
+            <div class="brand-logo">M</div>
+            <div class="brand-title">
+                <h1>MetriScan AI — Pan-India Command Hub</h1>
+                <p>National Legal Metrology Compliance & Surveillance System</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <span class="location-pill" id="current-location-tag">📍 Detecting Location...</span>
+            <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()">☀️ Light Mode</button>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="label">Total Audits Nationwide</div>
+            <div class="value" id="stat-total">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Compliant Packets</div>
+            <div class="value" style="color: var(--pass-color);" id="stat-pass">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Violations Flagged</div>
+            <div class="value" style="color: var(--fail-color);" id="stat-fail">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">National Compliance Index</div>
+            <div class="value" style="color: var(--primary-accent);" id="stat-rate">0%</div>
+        </div>
+    </div>
+
+    <div class="workspace">
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">📸 Real-Time Label Inspection Scanner</div>
+                <div>
+                    <button class="btn" onclick="openCamera()">Camera</button>
+                    <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">Upload File</button>
+                    <input type="file" id="file-input" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
+                </div>
+            </div>
+
+            <div class="scanner-window">
+                <span id="placeholder-text" style="color: var(--text-muted);">Upload product label or launch camera</span>
+                <video id="video-feed" autoplay playsinline></video>
+                <img id="image-preview" style="display: none;">
+            </div>
+
+            <button id="stream-toggle-btn" class="btn btn-primary" style="margin-top: 16px; padding: 12px;" onclick="toggleLiveStream()">▶ Start Real-Time Stream Scanner</button>
+            <div id="loading-spinner" class="loader">⚙ Processing OCR & Location Mapping...</div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">🔍 Legal Audit Parameter Verification</div>
+            </div>
+
+            <div id="status-box" class="audit-badge">READY FOR AUDIT</div>
+
+            <div class="checks-grid" id="checks-container">
+                <div class="check-card"><span class="title">MRP Declaration</span><span>—</span></div>
+                <div class="check-card"><span class="title">Net Quantity / Size</span><span>—</span></div>
+                <div class="check-card"><span class="title">Mfg / Pkd Date</span><span>—</span></div>
+                <div class="check-card"><span class="title">Customer Care Info</span><span>—</span></div>
+                <div class="check-card"><span class="title">Manufacturer Details</span><span>—</span></div>
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-top: auto;">
+                <button id="download-report-btn" class="btn btn-primary" style="flex: 1; display: none;" onclick="window.location.href='/download-report'">📄 Download PDF Report</button>
+                <button id="download-csv-btn" class="btn" style="flex: 1; display: none;" onclick="window.location.href='/download-csv'">📊 Download CSV Log</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card map-card">
+        <div class="card-header">
+            <div class="card-title">🗺️ Pan-India Live Inspection & Violation Surveillance Map</div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <div class="card history-card">
+        <div class="card-header">
+            <div class="card-title">📋 National Session Inspection Logs</div>
+            <button class="btn" onclick="fetchHistory()">Refresh Logs</button>
+        </div>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>#ID</th>
+                    <th>Timestamp</th>
+                    <th>Location Tag</th>
+                    <th>File Name</th>
+                    <th>Score</th>
+                    <th>Status</th>
+                    <th>FSSAI / Info</th>
+                </tr>
+            </thead>
+            <tbody id="history-body">
+                <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No scan logs available.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        let map = L.map('map').setView([21.1458, 79.0882], 5);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        let userLat = 21.1458;
+        let userLng = 79.0882;
+        let userLocationName = "Detecting Location...";
+
+        // Geolocation with Reverse Geocoding for Area Name
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                userLat = position.coords.latitude;
+                userLng = position.coords.longitude;
+
+                try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${userLat}&lon=${userLng}&format=json`);
+                    const data = await res.json();
+                    const addr = data.address || {};
+                    const area = addr.suburb || addr.neighbourhood || addr.residential || addr.road || addr.city_district || "";
+                    const city = addr.city || addr.town || addr.village || addr.county || "";
+                    const state = addr.state || "";
+
+                    if (area && city) {
+                        userLocationName = `${area}, ${city}`;
+                    } else if (city && state) {
+                        userLocationName = `${city}, ${state}`;
+                    } else if (city) {
+                        userLocationName = city;
+                    } else {
+                        userLocationName = `${userLat.toFixed(2)}, ${userLng.toFixed(2)}`;
+                    }
+                } catch (e) {
+                    userLocationName = `${userLat.toFixed(2)}, ${userLng.toFixed(2)}`;
+                }
+
+                document.getElementById('current-location-tag').innerText = `📍 Live GPS: ${userLocationName}`;
+                map.setView([userLat, userLng], 12);
+            }, () => {
+                userLocationName = "Nagpur, MH";
+                document.getElementById('current-location-tag').innerText = `📍 Default: Nagpur, MH`;
+            });
+        }
+
+        function toggleTheme() {
+            let htmlElement = document.documentElement;
+            let currentTheme = htmlElement.getAttribute('data-theme');
+            let themeBtn = document.getElementById('theme-btn');
+
+            if (currentTheme === 'dark') {
+                htmlElement.setAttribute('data-theme', 'light');
+                themeBtn.innerText = '🌙 Dark Mode';
+                localStorage.setItem('theme', 'light');
+            } else {
+                htmlElement.setAttribute('data-theme', 'dark');
+                themeBtn.innerText = '☀️ Light Mode';
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        let video = document.getElementById('video-feed');
+        let imagePreview = document.getElementById('image-preview');
+        let placeholder = document.getElementById('placeholder-text');
+        let loading = document.getElementById('loading-spinner');
+        let reportBtn = document.getElementById('download-report-btn');
+        let csvBtn = document.getElementById('download-csv-btn');
+        let streamBtn = document.getElementById('stream-toggle-btn');
+        let isStreaming = false;
+        let streamInterval = null;
+
+        async function openCamera() {
+            try {
+                let stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                video.srcObject = stream;
+                video.style.display = 'block';
+                imagePreview.style.display = 'none';
+                placeholder.style.display = 'none';
+            } catch (err) { alert("Camera Error"); }
+        }
+
+        function handleFileSelect(event) {
+            stopStream();
+            let file = event.target.files[0];
+            if (file) {
+                video.style.display = 'none';
+                imagePreview.src = URL.createObjectURL(file);
+                imagePreview.style.display = 'block';
+                placeholder.style.display = 'none';
+                uploadAndAnalyze(file);
+            }
+        }
+
+        async function toggleLiveStream() {
+            if (!isStreaming) {
+                await openCamera();
+                isStreaming = true;
+                streamBtn.innerText = "⏹ Stop Live Stream Scanner";
+                streamBtn.className = "btn btn-danger";
+                streamInterval = setInterval(() => { captureStreamFrame(); }, 2500);
+            } else { stopStream(); }
+        }
+
+        function stopStream() {
+            isStreaming = false;
+            if (streamInterval) clearInterval(streamInterval);
+            streamBtn.innerText = "▶ Start Real-Time Stream Scanner";
+            streamBtn.className = "btn btn-primary";
+            let stream = video.srcObject;
+            if (stream) stream.getTracks().forEach(track => track.stop());
+        }
+
+        function captureStreamFrame() {
+            if (!video.videoWidth) return;
+            let canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            let ctx = canvas.getContext('2d');
+            ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob((blob) => {
+                let file = new File([blob], "live_frame.jpg", { type: "image/jpeg" });
+                uploadAndAnalyze(file, true);
+            }, 'image/jpeg', 0.95);
+        }
+
+        async function uploadAndAnalyze(file, isLive = false) {
+            if (!isLive) loading.style.display = 'block';
+            let formData = new FormData();
+            formData.append("file", file);
+            formData.append("lat", userLat);
+            formData.append("lng", userLng);
+            formData.append("location_name", userLocationName);
+
+            try {
+                let response = await fetch('/scan', { method: 'POST', body: formData });
+                let data = await response.json();
+                loading.style.display = 'none';
+
+                if(data.annotated_image) {
+                    imagePreview.src = data.annotated_image;
+                    imagePreview.style.display = 'block';
+                    if (isLive) video.style.display = 'none';
+                }
+
+                updateUI(data);
+            } catch (error) { loading.style.display = 'none'; }
+        }
+
+        function updateUI(data) {
+            let statusBox = document.getElementById('status-box');
+            statusBox.style.display = 'block';
+
+            if (data.score === 100) {
+                statusBox.className = "audit-badge pass";
+                statusBox.innerText = "✓ COMPLIANT PACKET (100%)";
+            } else {
+                statusBox.className = "audit-badge fail";
+                statusBox.innerText = `✖ NON-COMPLIANT PACKET (${data.score}%)`;
+            }
+
+            let container = document.getElementById('checks-container');
+            container.innerHTML = '';
+            for (let [key, val] of Object.entries(data.details)) {
+                let div = document.createElement('div');
+                div.className = `check-card ${val ? 'pass' : 'fail'}`;
+                div.innerHTML = `<span>${key}</span><span>${val ? '✔ PASS' : '✖ FAIL'}</span>`;
+                container.appendChild(div);
+            }
+
+            reportBtn.style.display = 'block';
+            csvBtn.style.display = 'block';
+
+            if(data.history) renderHistoryTable(data.history);
+        }
+
+        function renderHistoryTable(history) {
+            let tbody = document.getElementById('history-body');
+            tbody.innerHTML = '';
+            if (!history || history.length === 0) return;
+
+            let passCount = 0; let failCount = 0;
+
+            history.forEach(item => {
+                let isPass = item.status === "COMPLIANT";
+                if(isPass) passCount++; else failCount++;
+
+                let tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><b>#${item.id}</b></td>
+                    <td>${item.timestamp}</td>
+                    <td>${item.location || 'Nagpur, MH'}</td>
+                    <td>${item.filename}</td>
+                    <td><b>${item.score}</b></td>
+                    <td><span class="status-pill ${isPass ? 'pass' : 'fail'}">${item.status}</span></td>
+                    <td><code>${item.fssai}</code></td>
+                `;
+                tbody.appendChild(tr);
+
+                let markerColor = isPass ? 'green' : 'red';
+                let markerLat = item.lat || userLat;
+                let markerLng = item.lng || userLng;
+
+                L.circleMarker([markerLat, markerLng], {
+                    color: markerColor,
+                    radius: 8,
+                    fillOpacity: 0.8
+                }).addTo(map).bindPopup(`<b>Audit #${item.id} (${item.status})</b><br>Location: ${item.location}<br>Score: ${item.score}<br>Info: ${item.fssai}`);
+            });
+
+            let total = history.length;
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-pass').innerText = passCount;
+            document.getElementById('stat-fail').innerText = failCount;
+            document.getElementById('stat-rate').innerText = total > 0 ? `${Math.round((passCount/total)*100)}%` : '0%';
+        }
+
+        async function fetchHistory() {
+            try {
+                let response = await fetch('/history');
+                let data = await response.json();
+                renderHistoryTable(data.history);
+            } catch(e) {}
+        }
+
+        fetchHistory();
+    </script>
+</body>
+</html>
